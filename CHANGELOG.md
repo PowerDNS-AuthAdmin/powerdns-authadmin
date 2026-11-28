@@ -20,6 +20,16 @@ All notable changes to this project are documented here. The format is based on
 
 ### Fixed
 
+- **`GET /api/mcp` answered an empty `200 text/event-stream`, and MCP clients reconnected every
+  second.** The stateless transport opened a standalone SSE stream for `GET` and the route
+  closed it before a byte was written, so Streamable HTTP clients took it for a stream that had
+  ended and reconnected about once a second, forever (one Claude Code client: 11,480 requests in
+  a day). `GET` and `DELETE` now answer `405 Method Not Allowed` with `Allow: POST, OPTIONS`, as
+  do `PUT` and `PATCH`, and `OPTIONS` answers `204`, all before any token check, so a looping
+  client costs no Argon2 verification. Reported, diagnosed and fixed by
+  [@Signum](https://github.com/Signum), who also gave an nginx rule that returns the 405 in
+  front of an older release.
+  ([#229](https://github.com/PowerDNS-AuthAdmin/powerdns-authadmin/issues/229))
 - **The multi-PowerDNS demo and test stacks sometimes failed to start.** MariaDB's healthcheck
   passed against the socket-only server the image runs while loading the schema, so the
   PowerDNS peers started before MariaDB accepted network connections and kept restarting. The
@@ -46,6 +56,18 @@ All notable changes to this project are documented here. The format is based on
   four `fast-uri` advisories (moderate). The MCP endpoint uses the SDK's web-standard transport,
   not its Express server, so `body-parser` isn't reachable here; the update clears the audit
   gate.
+- **`@hono/node-server` 2.1.4 → 2.1.8** (through the MCP SDK), fixing
+  [GHSA-fj57-4f93-cfw6](https://github.com/advisories/GHSA-fj57-4f93-cfw6) (`serveStatic`
+  middleware bypass with `allowPercentInPath`) and the three advisories fixed in 2.1.6:
+  [GHSA-jpvv-r467-5p4w](https://github.com/advisories/GHSA-jpvv-r467-5p4w) (a backslash in the
+  path parsed as a separator, bypassing a reverse proxy's path rules),
+  [GHSA-7v5p-43qr-wch5](https://github.com/advisories/GHSA-7v5p-43qr-wch5) (client-chosen host
+  in `c.req.url` on a WebSocket upgrade) and
+  [GHSA-qv5m-9pm6-hqp3](https://github.com/advisories/GHSA-qv5m-9pm6-hqp3) (unhandled socket
+  error during a WebSocket upgrade crashed the process), all moderate. The app serves `/api/mcp`
+  through Next.js and the SDK's web-standard transport; the Hono adapter, `serveStatic` and
+  `upgradeWebSocket` are not used, so none of these is reachable here. The update clears the
+  audit gate.
 
 ## [1.12.1] - 2026-10-23
 
