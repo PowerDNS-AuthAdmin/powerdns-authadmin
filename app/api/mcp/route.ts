@@ -69,14 +69,16 @@ async function handle(request: Request): Promise<Response> {
   }
 }
 
+const methodNotAllowed = () => new Response(null, { status: 405, headers: { Allow: "POST" } });
+
 export async function POST(request: Request): Promise<Response> {
   return handle(request);
 }
 
-export async function GET(request: Request): Promise<Response> {
-  return handle(request);
+export async function GET(): Promise<Response> {
+  return methodNotAllowed();
 }
 
-export async function DELETE(request: Request): Promise<Response> {
-  return handle(request);
+export async function DELETE(): Promise<Response> {
+  return methodNotAllowed();
 }
