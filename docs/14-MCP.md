@@ -176,6 +176,16 @@ curl -sS $URL -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/js
 A missing or invalid token answers `401` with a `WWW-Authenticate: Bearer` header; a browser
 session cookie is never accepted on this endpoint.
 
+Only `POST` is served. `GET` (the standalone SSE stream of the Streamable HTTP transport) and
+`DELETE` (end session) answer `405 Method Not Allowed` with `Allow: POST, OPTIONS`, before any
+token check, because the server is stateless and has no server-initiated stream. A client that
+sees the 405 does not open a stream and does not reconnect; a `GET` loop in your proxy log means
+an older release (1.12.1 or earlier), which answered `GET` with an empty `200 text/event-stream`.
+
+```sh
+curl -sS -o /dev/null -w '%{http_code}\n' -D - $URL -H "Authorization: Bearer $TOKEN"   # 405, Allow: POST, OPTIONS
+```
+
 ## 5. Security notes
 
 - **Scope the token.** Give a bot the minimum: a per-zone grant beats a global role, and

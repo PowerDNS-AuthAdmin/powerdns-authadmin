@@ -11,8 +11,17 @@
  * with plain JSON (no SSE stream to keep alive), and tears down. That keeps
  * the endpoint proxy-friendly and horizontally scalable; MCP clients that
  * want a session simply get none and retry statelessly, which the spec
- * allows. GET (standalone SSE stream) and DELETE (end session) therefore
- * answer 405 through the transport.
+ * allows.
+ *
+ * Only POST reaches the transport. The transport itself does NOT refuse the
+ * other methods in stateless mode: for GET it opens a standalone SSE stream,
+ * which this route then tore down before a byte was written, so clients saw
+ * an empty 200 text/event-stream and reconnected about once a second (#229).
+ * Every other method answers 405 with `Allow: POST` here, before auth, so a
+ * looping client costs no Argon2 token check and no `lastUsedAt` write.
+ * OPTIONS is exported for the same reason: Next's automatic OPTIONS would
+ * otherwise advertise GET and DELETE in `Allow`. No CORS headers are sent -
+ * the endpoint is for tokens, never for a browser page.
  *
  * Auth: bearer personal access tokens only. Browser sessions are refused
  * even when a cookie is present, so a page in the operator's browser can
@@ -23,6 +32,8 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { requireUser } from "@/lib/auth/require-user";
 import { errorResponse } from "@/lib/http/error-response";
 import { buildMcpServer } from "./_server";
+
+const ALLOW = "POST, OPTIONS";
 
 function unauthorized(message: string): Response {
   return Response.json(
@@ -35,6 +46,10 @@ function unauthorized(message: string): Response {
       },
     },
   );
+}
+
+function methodNotAllowed(): Response {
+  return new Response(null, { status: 405, headers: { Allow: ALLOW } });
 }
 
 async function handle(request: Request): Promise<Response> {
@@ -73,10 +88,23 @@ export async function POST(request: Request): Promise<Response> {
   return handle(request);
 }
 
-export async function GET(request: Request): Promise<Response> {
-  return handle(request);
+export function OPTIONS(): Response {
+  return new Response(null, { status: 204, headers: { Allow: ALLOW } });
 }
 
-export async function DELETE(request: Request): Promise<Response> {
-  return handle(request);
+// GET also covers HEAD: Next answers HEAD through the GET handler.
+export function GET(): Response {
+  return methodNotAllowed();
+}
+
+export function DELETE(): Response {
+  return methodNotAllowed();
+}
+
+export function PUT(): Response {
+  return methodNotAllowed();
+}
+
+export function PATCH(): Response {
+  return methodNotAllowed();
 }
